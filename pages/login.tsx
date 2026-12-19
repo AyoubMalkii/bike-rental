@@ -1,69 +1,58 @@
-/**
- * v0 by Vercel.
- * @see https://v0.dev/t/6kmOxZFXLfb
- * Documentation: https://v0.dev/docs#integrating-generated-code-into-your-nextjs-app
- */
-import { useState } from 'react';
-import { CardTitle, CardDescription, CardHeader, CardContent, CardFooter, Card } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import Link from "next/link"
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/router";
+import Link from "next/link";
+import { CardTitle, CardDescription, CardHeader, CardContent, CardFooter, Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { api, safeNext } from "@/lib/client";
 
 export default function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleLogin = async () => {
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
     try {
-      const user = await prisma.user.findUnique({
-        where: {
-          email: email
-        }
-      });
-
-      if (!user || user.password !== password) {
-        setError('Invalid email or password');
-        return;
-      }
-
-      // If login is successful, redirect to Userindex page
-      window.location.href = '/Userindex.tsx';
-    } catch (error) {
-      console.error('Login failed:', error.message);
-      setError('Login failed. Please try again later.');
+      const { role } = await api<{ role: string }>("/api/auth/login", "POST", { email, password });
+      router.push(safeNext(router.query.next, role === "admin" ? "/admin" : "/bikes"));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
   return (
-    <>
-    <div className="flex justify-center items-center h-screen">
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-2xl">Login</CardTitle>
-        <CardDescription>Enter your email and password to login to your account.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" placeholder="m@example.com" required type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
-          <Input id="password" required type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        {error && <p className="text-red-500">{error}</p>}
-      </CardContent>
-      <CardFooter>
-        <Button onClick={handleLogin} className="w-full">Sign in</Button>
-      </CardFooter>
-    </Card>
+    <div className="flex justify-center items-center py-16">
+      <Card className="w-full max-w-sm">
+        <form onSubmit={handleLogin}>
+          <CardHeader>
+            <CardTitle className="text-2xl">Sign in</CardTitle>
+            <CardDescription>Enter your email and password.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          </CardContent>
+          <CardFooter className="flex flex-col gap-3">
+            <Button type="submit" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+            <p className="text-sm text-gray-500">No account? <Link className="underline" href="/signup">Sign up</Link></p>
+          </CardFooter>
+        </form>
+      </Card>
     </div>
-    </>
-  )
+  );
 }
-
